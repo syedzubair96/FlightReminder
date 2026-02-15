@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flight Departure - Countdown</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --terminal-green: #00ff41;
+            --terminal-amber: #ffb000;
+            --terminal-red: #ff2a6d;
+            --bg-dark: #0a0e27;
+            --bg-darker: #050810;
+            --panel-bg: rgba(10, 14, 39, 0.85);
+            --border-glow: rgba(0, 255, 65, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier Prime', monospace;
+            background: var(--bg-darker);
+            color: var(--terminal-green);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Animated background grid */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                linear-gradient(90deg, rgba(0, 255, 65, 0.03) 1px, transparent 1px),
+                linear-gradient(0deg, rgba(0, 255, 65, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            animation: gridScroll 20s linear infinite;
+            z-index: 0;
+        }
+
+        @keyframes gridScroll {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(50px, 50px); }
+        }
+
+        /* Scanline effect */
+        body::after {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                to bottom,
+                transparent 50%,
+                rgba(0, 255, 65, 0.02) 50%
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 1000;
+            animation: scanline 8s linear infinite;
+        }
+
+        @keyframes scanline {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(4px); }
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            animation: fadeIn 1s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 60px;
+            animation: slideDown 0.8s ease-out;
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .terminal-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(2rem, 6vw, 4.5rem);
+            font-weight: 900;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            background: linear-gradient(135deg, var(--terminal-green), var(--terminal-amber));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 30px rgba(0, 255, 65, 0.5);
+            margin-bottom: 10px;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { filter: drop-shadow(0 0 10px rgba(0, 255, 65, 0.5)); }
+            to { filter: drop-shadow(0 0 20px rgba(0, 255, 65, 0.8)); }
+        }
+
+        .subtitle {
+            font-size: 1rem;
+            color: var(--terminal-amber);
+            letter-spacing: 0.3em;
+            opacity: 0.8;
+        }
+
+        .flight-info {
+            background: var(--panel-bg);
+            border: 2px solid var(--terminal-green);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 40px;
+            box-shadow: 
+                0 0 30px rgba(0, 255, 65, 0.2),
+                inset 0 0 30px rgba(0, 255, 65, 0.05);
+            backdrop-filter: blur(10px);
+            animation: slideUp 0.8s ease-out 0.2s both;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .flight-detail {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 0;
+            border-bottom: 1px solid rgba(0, 255, 65, 0.2);
+            font-size: 1.1rem;
+        }
+
+        .flight-detail:last-child {
+            border-bottom: none;
+        }
+
+        .detail-label {
+            color: var(--terminal-amber);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .detail-value {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            font-size: 1.3rem;
+        }
+
+        .countdown-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+            animation: slideUp 0.8s ease-out 0.4s both;
+        }
+
+        .countdown-unit {
+            background: var(--panel-bg);
+            border: 2px solid var(--terminal-amber);
+            border-radius: 15px;
+            padding: 30px 20px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 
+                0 0 20px rgba(255, 176, 0, 0.2),
+                inset 0 0 20px rgba(255, 176, 0, 0.05);
+            transition: all 0.3s ease;
+        }
+
+        .countdown-unit::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            background: linear-gradient(45deg, var(--terminal-amber), var(--terminal-green));
+            border-radius: 15px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: -1;
+        }
+
+        .countdown-unit:hover::before {
+            opacity: 0.3;
+        }
+
+        .countdown-unit:hover {
+            transform: translateY(-5px);
+            box-shadow: 
+                0 10px 40px rgba(255, 176, 0, 0.4),
+                inset 0 0 20px rgba(255, 176, 0, 0.1);
+        }
+
+        .countdown-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3.5rem;
+            font-weight: 900;
+            color: var(--terminal-green);
+            line-height: 1;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(0, 255, 65, 0.6);
+        }
+
+        .countdown-label {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            color: var(--terminal-amber);
+            opacity: 0.9;
+        }
+
+        .notifications {
+            background: var(--panel-bg);
+            border: 2px solid var(--terminal-red);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 
+                0 0 30px rgba(255, 42, 109, 0.2),
+                inset 0 0 30px rgba(255, 42, 109, 0.05);
+            backdrop-filter: blur(10px);
+            animation: slideUp 0.8s ease-out 0.6s both;
+        }
+
+        .notifications-header {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--terminal-red);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .notifications-header::before {
+            content: '⚠';
+            font-size: 2rem;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(1.1); }
+        }
+
+        .notification-item {
+            background: rgba(255, 42, 109, 0.1);
+            border-left: 4px solid var(--terminal-red);
+            padding: 20px;
+            margin-bottom: 15px;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .notification-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .notification-item:hover {
+            background: rgba(255, 42, 109, 0.15);
+            transform: translateX(5px);
+        }
+
+        .notification-item.active {
+            border-left-color: var(--terminal-amber);
+            background: rgba(255, 176, 0, 0.15);
+            animation: alertBlink 1s ease-in-out infinite;
+        }
+
+        @keyframes alertBlink {
+            0%, 100% { box-shadow: 0 0 10px rgba(255, 176, 0, 0.3); }
+            50% { box-shadow: 0 0 25px rgba(255, 176, 0, 0.6); }
+        }
+
+        .notification-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--terminal-amber);
+            margin-bottom: 8px;
+        }
+
+        .notification-item.active .notification-title {
+            color: var(--terminal-green);
+        }
+
+        .notification-time {
+            font-size: 0.95rem;
+            color: rgba(0, 255, 65, 0.7);
+            margin-bottom: 8px;
+        }
+
+        .notification-message {
+            font-size: 1rem;
+            line-height: 1.6;
+            color: rgba(0, 255, 65, 0.9);
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            background: var(--terminal-green);
+            color: var(--bg-dark);
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-left: 10px;
+        }
+
+        .status-badge.pending {
+            background: rgba(255, 176, 0, 0.3);
+            color: var(--terminal-amber);
+        }
+
+        .status-badge.active {
+            background: var(--terminal-amber);
+            color: var(--bg-dark);
+            animation: badgePulse 1s ease-in-out infinite;
+        }
+
+        @keyframes badgePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        @media (max-width: 768px) {
+            .countdown-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .terminal-title {
+                font-size: 2rem;
+            }
+            
+            .countdown-value {
+                font-size: 2.5rem;
+            }
+            
+            .flight-detail {
+                flex-direction: column;
+                gap: 5px;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1 class="terminal-title">Flight Departure</h1>
+            <p class="subtitle">Mission Control</p>
+        </div>
+
+        <div class="flight-info">
+            <div class="flight-detail">
+                <span class="detail-label">Departure Date</span>
+                <span class="detail-value">10 March 2026</span>
+            </div>
+            <div class="flight-detail">
+                <span class="detail-label">Departure Time</span>
+                <span class="detail-value">21:55</span>
+            </div>
+            <div class="flight-detail">
+                <span class="detail-label">Airport Distance</span>
+                <span class="detail-value">1 Hour Away</span>
+            </div>
+        </div>
+
+        <div class="countdown-grid">
+            <div class="countdown-unit">
+                <div class="countdown-value" id="days">00</div>
+                <div class="countdown-label">Days</div>
+            </div>
+            <div class="countdown-unit">
+                <div class="countdown-value" id="hours">00</div>
+                <div class="countdown-label">Hours</div>
+            </div>
+            <div class="countdown-unit">
+                <div class="countdown-value" id="minutes">00</div>
+                <div class="countdown-label">Minutes</div>
+            </div>
+            <div class="countdown-unit">
+                <div class="countdown-value" id="seconds">00</div>
+                <div class="countdown-label">Seconds</div>
+            </div>
+        </div>
+
+        <div class="notifications">
+            <h2 class="notifications-header">Travel Reminders</h2>
+            
+            <div class="notification-item" id="packingNotification">
+                <div class="notification-title">
+                    Start Packing
+                    <span class="status-badge pending" id="packingBadge">Pending</span>
+                </div>
+                <div class="notification-time" id="packingTime">Triggered 24 hours before departure</div>
+                <div class="notification-message">
+                    Time to pack your bags! Check your passport, tickets, and essentials.
+                </div>
+            </div>
+
+            <div class="notification-item" id="departureNotification">
+                <div class="notification-title">
+                    Leave for Airport
+                    <span class="status-badge pending" id="departureBadge">Pending</span>
+                </div>
+                <div class="notification-time" id="departureTime">Triggered 3 hours before departure</div>
+                <div class="notification-message">
+                    Time to head to the airport! The journey takes 1 hour, arriving 2 hours before flight.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Flight departure date: March 10, 2026 at 21:55
+        const flightDate = new Date('2026-03-10T21:55:00');
+        
+        // Calculate notification times
+        const packingTime = new Date(flightDate.getTime() - (24 * 60 * 60 * 1000)); // 24 hours before
+        const departureTime = new Date(flightDate.getTime() - (3 * 60 * 60 * 1000)); // 3 hours before (1hr travel + 2hr early)
+        
+        let audioPlayed = {
+            packing: false,
+            departure: false
+        };
+
+        function updateCountdown() {
+            const now = new Date();
+            const timeRemaining = flightDate - now;
+
+            // If flight has passed
+            if (timeRemaining < 0) {
+                document.getElementById('days').textContent = '00';
+                document.getElementById('hours').textContent = '00';
+                document.getElementById('minutes').textContent = '00';
+                document.getElementById('seconds').textContent = '00';
+                return;
+            }
+
+            // Calculate time units
+            const days = Math.floor(timeRemaining / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((timeRemaining % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const minutes = Math.floor((timeRemaining % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((timeRemaining % (1000 * 60)) / 1000);
+
+            // Update display
+            document.getElementById('days').textContent = String(days).padStart(2, '0');
+            document.getElementById('hours').textContent = String(hours).padStart(2, '0');
+            document.getElementById('minutes').textContent = String(minutes).padStart(2, '0');
+            document.getElementById('seconds').textContent = String(seconds).padStart(2, '0');
+
+            // Check and update notifications
+            updateNotifications(now);
+        }
+
+        function updateNotifications(now) {
+            const packingNotif = document.getElementById('packingNotification');
+            const packingBadge = document.getElementById('packingBadge');
+            const departureNotif = document.getElementById('departureNotification');
+            const departureBadge = document.getElementById('departureBadge');
+
+            // Check packing notification
+            if (now >= packingTime) {
+                packingNotif.classList.add('active');
+                packingBadge.textContent = 'ACTIVE NOW';
+                packingBadge.classList.remove('pending');
+                packingBadge.classList.add('active');
+                
+                if (!audioPlayed.packing) {
+                    showBrowserNotification('Time to Pack!', 'Start packing for your flight departing on March 10 at 21:55');
+                    audioPlayed.packing = true;
+                }
+            }
+
+            // Check departure notification
+            if (now >= departureTime) {
+                departureNotif.classList.add('active');
+                departureBadge.textContent = 'LEAVE NOW';
+                departureBadge.classList.remove('pending');
+                departureBadge.classList.add('active');
+                
+                if (!audioPlayed.departure) {
+                    showBrowserNotification('Leave for Airport!', 'Time to head to the airport. Journey takes 1 hour.');
+                    audioPlayed.departure = true;
+                }
+            }
+
+            // Update time displays
+            document.getElementById('packingTime').textContent = formatNotificationTime(packingTime, now);
+            document.getElementById('departureTime').textContent = formatNotificationTime(departureTime, now);
+        }
+
+        function formatNotificationTime(targetTime, now) {
+            if (now >= targetTime) {
+                return 'ACTIVE NOW!';
+            }
+            
+            const timeUntil = targetTime - now;
+            const days = Math.floor(timeUntil / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((timeUntil % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            
+            if (days > 0) {
+                return `Triggers in ${days} day${days !== 1 ? 's' : ''} and ${hours} hour${hours !== 1 ? 's' : ''}`;
+            } else if (hours > 0) {
+                const minutes = Math.floor((timeUntil % (1000 * 60 * 60)) / (1000 * 60));
+                return `Triggers in ${hours} hour${hours !== 1 ? 's' : ''} and ${minutes} minute${minutes !== 1 ? 's' : ''}`;
+            } else {
+                const minutes = Math.floor(timeUntil / (1000 * 60));
+                return `Triggers in ${minutes} minute${minutes !== 1 ? 's' : ''}`;
+            }
+        }
+
+        function showBrowserNotification(title, body) {
+            // Check if browser supports notifications
+            if (!("Notification" in window)) {
+                return;
+            }
+
+            // Check permission
+            if (Notification.permission === "granted") {
+                new Notification(title, { body, icon: '✈️' });
+            } else if (Notification.permission !== "denied") {
+                Notification.requestPermission().then(permission => {
+                    if (permission === "granted") {
+                        new Notification(title, { body, icon: '✈️' });
+                    }
+                });
+            }
+        }
+
+        // Request notification permission on load
+        if ("Notification" in window && Notification.permission === "default") {
+            Notification.requestPermission();
+        }
+
+        // Update countdown every second
+        updateCountdown();
+        setInterval(updateCountdown, 1000);
+    </script>
+</body>
+</html>
